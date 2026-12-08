@@ -35,6 +35,7 @@
 <body>
     <div class="toolbar">
         <button onclick="window.print()">Print / Save as PDF</button>
+        <a href="{{ route('reports.winners.excel', $event) }}" style="background:#1d6f42">Download Excel</a>
         <a href="{{ url('/admin') }}">Back to Dashboard</a>
     </div>
 
@@ -111,5 +112,8 @@
         <div>Checked by</div>
         <div>Approved by</div>
     </div>
+    @if (request()->boolean('print'))
+        <script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>
+    @endif
 </body>
 </html>

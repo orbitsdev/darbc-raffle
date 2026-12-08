@@ -13,6 +13,25 @@ class Dashboard extends BaseDashboard
         return Event::where('is_active', true)->latest('id')->first();
     }
 
+    public static function exportActions(?\App\Models\Event $event): array
+    {
+        return [
+            \Filament\Actions\Action::make('exportExcel')
+                ->label('Export Excel')
+                ->icon('heroicon-o-table-cells')
+                ->color('success')
+                ->visible((bool) $event)
+                ->url($event ? route('reports.winners.excel', ['event' => $event->id]) : null),
+            \Filament\Actions\Action::make('exportPdf')
+                ->label('Export PDF')
+                ->icon('heroicon-o-document-arrow-down')
+                ->color('danger')
+                ->visible((bool) $event)
+                ->url($event ? route('reports.winners', ['event' => $event->id, 'print' => 1]) : null)
+                ->openUrlInNewTab(),
+        ];
+    }
+
     public function getSubheading(): ?string
     {
         $active = Event::where('is_active', true)->count();
@@ -50,6 +69,7 @@ class Dashboard extends BaseDashboard
                 ->visible((bool) $event)
                 ->url($event ? route('reports.winners', ['event' => $event->id]) : null)
                 ->openUrlInNewTab(),
+            ...static::exportActions($event),
         ];
     }
 }

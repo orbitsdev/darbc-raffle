@@ -25,6 +25,7 @@ Route::get('/', function () {
 // Only signed-in admins can open the draw screen.
 Route::get('/raffles/{event_id}', RaffleDraw::class)->middleware('auth')->name('raffle.draw');
 Route::get('/reports/winners/{event}', WinnersReportController::class)->middleware('auth')->name('reports.winners');
+Route::get('/reports/winners/{event}/excel', [WinnersReportController::class, 'excel'])->middleware('auth')->name('reports.winners.excel');
 Route::middleware([
     'auth:sanctum',
     config('jetstream.auth_session'),

@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Event;
 use App\Models\Prize;
 use App\Models\Winner;
+use App\Exports\WinnersExport;
+use Maatwebsite\Excel\Facades\Excel;
 
 class WinnersReportController extends Controller
 {
@@ -34,5 +36,12 @@ class WinnersReportController extends Controller
             'summary' => $summary,
             'generatedAt' => now()->timezone('Asia/Manila'),
         ]);
+    }
+
+    public function excel(Event $event)
+    {
+        $name = preg_replace('/[^A-Za-z0-9 _-]/', '', (string) $event->name) ?: 'Raffle';
+
+        return Excel::download(new WinnersExport($event), $name . ' - Winners - ' . now()->timezone('Asia/Manila')->format('Y-m-d Hi') . '.xlsx');
     }
 }

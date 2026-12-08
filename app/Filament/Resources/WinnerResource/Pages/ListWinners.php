@@ -12,7 +12,6 @@ class ListWinners extends ListRecords
 
     protected function getHeaderActions(): array
     {
-        return [
-        ];
+        return \App\Filament\Pages\Dashboard::exportActions(\App\Filament\Pages\Dashboard::activeEvent());
     }
 }
