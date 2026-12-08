@@ -144,7 +144,7 @@ return [
     */
 
     'features' => [
-        Features::registration(),
+        // Features::registration(), // off in production: no public sign-up
         Features::resetPasswords(),
         // Features::emailVerification(),
         Features::updateProfileInformation(),
