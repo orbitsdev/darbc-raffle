@@ -15,7 +15,19 @@ class Dashboard extends BaseDashboard
 
     public function getSubheading(): ?string
     {
-        return static::activeEvent()?->name;
+        $active = Event::where('is_active', true)->count();
+        $event = static::activeEvent();
+
+        if (! $event) {
+            return 'No active event. Turn one on under Events.';
+        }
+
+        $text = 'Active event: ' . $event->name;
+        if ($active > 1) {
+            $text .= '  |  Warning: ' . $active . ' events are active. The dashboard shows the newest one; turn off the others under Events.';
+        }
+
+        return $text;
     }
 
     protected function getHeaderActions(): array

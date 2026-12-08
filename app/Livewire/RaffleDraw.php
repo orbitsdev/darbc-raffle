@@ -18,6 +18,7 @@ class RaffleDraw extends Component
     public string $buttonMessage = 'Start Raffle!';
     public $prizeId = null;
     public $eventId = null;
+    public string $eventName = '';
     public bool $isRunning = false;
 
     #[Title('Raffle Draw')]
@@ -28,6 +29,7 @@ class RaffleDraw extends Component
         abort_if(! $event, 404, 'This raffle event is not active.');
 
         $this->eventId = $event->id;
+        $this->eventName = (string) $event->name;
     }
 
     /**
@@ -43,8 +45,13 @@ class RaffleDraw extends Component
 
     public function render()
     {
+        $prizes = Prize::where('event_id', $this->eventId)->where('quantity', '>', 0)->orderBy('id')->get();
+        $selected = $this->prizeId ? Prize::where('event_id', $this->eventId)->find($this->prizeId) : null;
+
         return view('livewire.raffle-draw', [
-            'prizes' => Prize::where('event_id', $this->eventId)->where('quantity', '>', 0)->orderBy('id')->get(),
+            'prizes' => $prizes,
+            'selectedPrize' => $selected,
+            'selectedImage' => $selected?->getFirstMediaUrl('image') ?: null,
             'eligibleCount' => $this->eligibleMembers()->count(),
         ]);
     }
@@ -115,6 +122,10 @@ class RaffleDraw extends Component
 
         $this->winner = $winner;
         $this->wonPrizeName = $prize->name;
+        // Prize used up: clear the choice so the dropdown never shows one prize while another is selected.
+        if (Prize::whereKey($prize->id)->value('quantity') <= 0) {
+            $this->prizeId = null;
+        }
         $this->dispatch('raffle-winner-drawn');
         $this->buttonMessage = 'Draw Again!';
     }
