@@ -76,7 +76,8 @@ class MemberResource extends Resource
                 ->icon('heroicon-o-trash')
                 ->button()
                 ->hidden(function () {
-                    return Member::count() === 0;
+                    // Never allowed once the raffle has winners: it would erase results.
+                    return Member::count() === 0 || \App\Models\Winner::exists();
                 })
                 ->outlined()
                 ->requiresConfirmation() // Ask for confirmation before clearing
@@ -161,13 +162,14 @@ DB::statement('SET FOREIGN_KEY_CHECKS=1;');
             ->actions([
                 ActionGroup::make([
                     Tables\Actions\EditAction::make(),
-                    Tables\Actions\DeleteAction::make(),
+                    Tables\Actions\DeleteAction::make()
+                        ->hidden(fn (Member $record) => $record->winners()->exists()),
                 ]),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make(),
-                ]),
+                ])->hidden(fn () => \App\Models\Winner::exists()),
             ]);
     }
 

@@ -19,10 +19,10 @@ class WinnersExport implements FromView
     {
         return view('exports.winners-export', [
             'event' => $this->event,
-            'winners' => Winner::with('member', 'prize')
+            'winners' => Winner::valid()->with('member', 'prize.event')
                 ->whereHas('prize', function ($query) {
                     $query->where('event_id', $this->event->id);
-                })->latest()
+                })->orderBy('prize_id')->oldest()
                 ->get(),
         ]);
     }

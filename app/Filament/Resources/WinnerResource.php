@@ -2,20 +2,20 @@
 
 namespace App\Filament\Resources;
 
-use Filament\Forms;
-use Filament\Tables;
+use App\Filament\Resources\WinnerResource\Pages;
+use App\Models\Prize;
 use App\Models\Winner;
 use Filament\Forms\Form;
-use Filament\Tables\Table;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
-use App\Http\Controllers\FilamentForm;
+use Filament\Tables;
+use Filament\Tables\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
-use Illuminate\Database\Eloquent\Model;
-use Filament\Tables\Actions\ActionGroup;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use App\Filament\Resources\WinnerResource\Pages;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
-use App\Filament\Resources\WinnerResource\RelationManagers;
+use Illuminate\Support\Facades\DB;
 
 class WinnerResource extends Resource
 {
@@ -23,66 +23,83 @@ class WinnerResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-list-bullet';
 
+    // Winners only come from the draw screen, so the draw stays fair and prize counts stay right.
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
     public static function form(Form $form): Form
     {
-        return $form
-            ->schema(FilamentForm::winnerForm());
+        return $form->schema([]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
+            ->defaultSort('created_at', 'desc')
+            ->poll('10s')
             ->columns([
-
+                TextColumn::make('member.darbc_id')->label('DARBC ID')
+                    ->searchable(),
+                TextColumn::make('member.last_name')->label('Member')
+                    ->formatStateUsing(fn (Winner $record) => $record->member?->full_name)
+                    ->searchable(['first_name', 'last_name', 'middle_name']),
+                TextColumn::make('prize.name')->label('Prize')
+                    ->searchable(),
+                TextColumn::make('created_at')->label('Drawn at')
+                    ->dateTime('M j, Y g:i A', 'Asia/Manila')
+                    ->sortable(),
+                TextColumn::make('status')->label('Status')
+                    ->state(fn (Winner $record) => $record->forfeited_at ? 'Absent - prize returned' : 'Won')
+                    ->badge()
+                    ->color(fn (string $state) => $state === 'Won' ? 'success' : 'danger'),
                 TextColumn::make('prize.event.name')->label('Event')
-                    ->searchable(query: function (Builder $query, string $search): Builder {
-                        return $query->whereHas('event', function ($query) use ($search) {
-                            $query->where('name', 'like', "%{$search}%");
-                        });
-                    }),
-                Tables\Columns\TextColumn::make('member')->formatStateUsing(function (Model $record) {
-                    return $record->member->fullName;
-                })
-                    ->searchable(query: function (Builder $query, string $search): Builder {
-                        return $query->whereHas('member', function ($query) use ($search) {
-                            $query->where('first_name', 'like', "%{$search}%")
-                                ->orWhere('last_name', 'like', "%{$search}%")
-                                ->orWhere('middle_name', 'like', "%{$search}%")
-                                ;
-                        });
-                    }),
-                TextColumn::make('prize.name')->searchable() ,
-                
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                //
+                SelectFilter::make('prize_id')->label('Prize')
+                    ->options(fn () => Prize::orderBy('id')->pluck('name', 'id')),
+                TernaryFilter::make('forfeited_at')->label('Status')
+                    ->nullable()
+                    ->trueLabel('Absent only')
+                    ->falseLabel('Won only'),
             ])
             ->actions([
-                ActionGroup::make([
-                    Tables\Actions\EditAction::make(),
-                    Tables\Actions\DeleteAction::make(),
-                ]),
+                Action::make('absent')
+                    ->label('Absent - return prize')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->color('danger')
+                    ->visible(fn (Winner $record) => $record->forfeited_at === null)
+                    ->requiresConfirmation()
+                    ->modalHeading('Winner is absent?')
+                    ->modalDescription(fn (Winner $record) => 'The prize "' . $record->prize?->name . '" goes back to the draw. '
+                        . $record->member?->full_name . ' stays recorded as absent and will not be drawn again.')
+                    ->modalSubmitActionLabel('Yes, return the prize')
+                    ->action(function (Winner $record) {
+                        DB::transaction(function () use ($record) {
+                            $winner = Winner::whereKey($record->id)->lockForUpdate()->first();
+                            if ($winner && $winner->forfeited_at === null) {
+                                $winner->update(['forfeited_at' => now()]);
+                                Prize::whereKey($winner->prize_id)->increment('quantity');
+                            }
+                        });
+
+                        Notification::make()->title('Prize returned to the draw')->success()->send();
+                    }),
             ])
-            ->bulkActions([
-                Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
-                ]),
-            ]);
+            ->bulkActions([]);
     }
 
     public static function getRelations(): array
     {
-        return [
-            //
-        ];
+        return [];
     }
 
     public static function getPages(): array
     {
         return [
             'index' => Pages\ListWinners::route('/'),
-            'create' => Pages\CreateWinner::route('/create'),
-            'edit' => Pages\EditWinner::route('/{record}/edit'),
         ];
     }
 }

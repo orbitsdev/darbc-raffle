@@ -64,13 +64,14 @@ class PrizeResource extends Resource
             ->actions([
                 ActionGroup::make([
                     Tables\Actions\EditAction::make(),
-                    Tables\Actions\DeleteAction::make(),
+                    Tables\Actions\DeleteAction::make()
+                        ->hidden(fn ($record) => $record->winners()->exists()),
                 ]),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make(),
-                ]),
+                ])->hidden(fn () => \App\Models\Winner::exists()),
             ])->modifyQueryUsing(fn (Builder $query) => $query->whereHas('event', function($query){
                 $query->isActive();
             }));
