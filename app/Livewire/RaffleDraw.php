@@ -40,7 +40,9 @@ class RaffleDraw extends Component
     {
         return Member::query()
             ->where('status', true)
-            ->whereDoesntHave('winners', fn (Builder $q) => $q->forEvent($this->eventId));
+            ->whereDoesntHave('winners', fn (Builder $q) => $q->forEvent($this->eventId))
+            // Left out of this event by the organizers.
+            ->whereDoesntHave('drawExclusions', fn (Builder $q) => $q->where('event_id', $this->eventId));
     }
 
     public function render()

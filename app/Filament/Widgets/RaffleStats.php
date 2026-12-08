@@ -27,12 +27,14 @@ class RaffleStats extends BaseWidget
         $absent = Winner::whereNotNull('forfeited_at')->forEvent($event->id)->count();
         $total = $left + $won;
         $members = Member::where('status', true)->count();
+        $excluded = \App\Models\DrawExclusion::where('event_id', $event->id)->count();
         $stillIn = Member::where('status', true)
-            ->whereDoesntHave('winners', fn ($q) => $q->forEvent($event->id))->count();
+            ->whereDoesntHave('winners', fn ($q) => $q->forEvent($event->id))
+            ->whereDoesntHave('drawExclusions', fn ($q) => $q->where('event_id', $event->id))->count();
 
         return [
             Stat::make('Members still in the draw', number_format($stillIn))
-                ->description(number_format($members) . ' active members in total')
+                ->description(number_format($members) . ' active members' . ($excluded ? ' · ' . number_format($excluded) . ' excluded from this event' : ''))
                 ->icon('heroicon-o-users')
                 ->color('primary'),
             Stat::make('Winners drawn', number_format($won))

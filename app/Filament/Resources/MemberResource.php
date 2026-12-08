@@ -18,6 +18,13 @@ use App\Http\Controllers\FilamentForm;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Filament\Tables\Actions\ActionGroup;
+use Filament\Tables\Actions\BulkAction;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Collection;
+use App\Filament\Pages\Dashboard;
+use App\Models\DrawExclusion;
 
 use Filament\Forms\Components\FileUpload;
 use Illuminate\Database\Eloquent\Builder;
@@ -53,6 +60,11 @@ class MemberResource extends Resource
                     ->searchable(),
                 Tables\Columns\TextColumn::make('middle_name')
                     ->searchable(),
+                Tables\Columns\TextColumn::make('draw_state')->label(fn () => 'Draw: ' . (Dashboard::activeEvent()?->name ?? 'no active event'))
+                    ->state(fn (Member $record) => static::exclusionFor($record) ? 'Excluded' : 'In draw')
+                    ->badge()
+                    ->color(fn ($state) => $state === 'In draw' ? 'success' : 'danger')
+                    ->description(fn (Member $record) => static::exclusionFor($record)?->reason),
 
                 // Tables\Columns\TextColumn::make('id_number')
                 //     ->searchable(),
@@ -66,7 +78,14 @@ class MemberResource extends Resource
                 //     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                //
+                TernaryFilter::make('excluded')->label('Draw (active event)')
+                    ->trueLabel('Excluded only')
+                    ->falseLabel('In draw only')
+                    ->queries(
+                        true: fn (Builder $q) => $q->whereHas('drawExclusions', fn ($x) => $x->where('event_id', Dashboard::activeEvent()?->id ?? 0)),
+                        false: fn (Builder $q) => $q->whereDoesntHave('drawExclusions', fn ($x) => $x->where('event_id', Dashboard::activeEvent()?->id ?? 0)),
+                        blank: fn (Builder $q) => $q,
+                    ),
             ])
 
             ->headerActions([
@@ -160,6 +179,35 @@ DB::statement('SET FOREIGN_KEY_CHECKS=1;');
 
             ])
             ->actions([
+                Action::make('exclude')
+                    ->label('Exclude from draw')
+                    ->icon('heroicon-o-no-symbol')
+                    ->color('danger')
+                    ->visible(fn (Member $record) => Dashboard::activeEvent() && ! static::exclusionFor($record))
+                    ->modalHeading(fn (Member $record) => 'Exclude ' . $record->full_name . ' from this event?')
+                    ->modalDescription(fn () => 'Only for "' . Dashboard::activeEvent()?->name . '". They can still join other events. A prize they already won is not affected.')
+                    ->form([
+                        TextInput::make('reason')->label('Reason (optional)')->placeholder('e.g. Board member, staff, requested')->maxLength(150),
+                    ])
+                    ->modalSubmitActionLabel('Exclude')
+                    ->action(function (Member $record, array $data) {
+                        DrawExclusion::updateOrCreate(
+                            ['event_id' => Dashboard::activeEvent()->id, 'member_id' => $record->id],
+                            ['reason' => $data['reason'] ?: null]
+                        );
+                        Notification::make()->title($record->full_name . ' excluded from this event')->success()->send();
+                    }),
+                Action::make('include')
+                    ->label('Include again')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->visible(fn (Member $record) => (bool) static::exclusionFor($record))
+                    ->requiresConfirmation()
+                    ->modalHeading(fn (Member $record) => 'Include ' . $record->full_name . ' in this event again?')
+                    ->action(function (Member $record) {
+                        DrawExclusion::where('event_id', Dashboard::activeEvent()?->id)->where('member_id', $record->id)->delete();
+                        Notification::make()->title($record->full_name . ' is back in the draw')->success()->send();
+                    }),
                 ActionGroup::make([
                     Tables\Actions\EditAction::make(),
                     Tables\Actions\DeleteAction::make()
@@ -167,10 +215,56 @@ DB::statement('SET FOREIGN_KEY_CHECKS=1;');
                 ]),
             ])
             ->bulkActions([
+                BulkAction::make('excludeMany')
+                    ->label('Exclude from draw (this event)')
+                    ->icon('heroicon-o-no-symbol')
+                    ->color('danger')
+                    ->visible(fn () => (bool) Dashboard::activeEvent())
+                    ->form([
+                        TextInput::make('reason')->label('Reason (optional)')->maxLength(150),
+                    ])
+                    ->modalDescription(fn () => 'Only for "' . Dashboard::activeEvent()?->name . '". They can still join other events.')
+                    ->deselectRecordsAfterCompletion()
+                    ->action(function (Collection $records, array $data) {
+                        $eventId = Dashboard::activeEvent()->id;
+                        foreach ($records as $member) {
+                            DrawExclusion::updateOrCreate(['event_id' => $eventId, 'member_id' => $member->id], ['reason' => $data['reason'] ?: null]);
+                        }
+                        Notification::make()->title($records->count() . ' members excluded from this event')->success()->send();
+                    }),
+                BulkAction::make('includeMany')
+                    ->label('Include in draw (this event)')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->visible(fn () => (bool) Dashboard::activeEvent())
+                    ->requiresConfirmation()
+                    ->deselectRecordsAfterCompletion()
+                    ->action(function (Collection $records) {
+                        DrawExclusion::where('event_id', Dashboard::activeEvent()->id)->whereIn('member_id', $records->modelKeys())->delete();
+                        Notification::make()->title($records->count() . ' members back in the draw')->success()->send();
+                    }),
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make(),
                 ])->hidden(fn () => \App\Models\Winner::exists()),
             ]);
+    }
+
+    /** This member's exclusion for the active event, if any. */
+    public static function exclusionFor(Member $record): ?DrawExclusion
+    {
+        $eventId = Dashboard::activeEvent()?->id;
+        if (! $eventId) {
+            return null;
+        }
+
+        return $record->relationLoaded('drawExclusions')
+            ? $record->drawExclusions->firstWhere('event_id', $eventId)
+            : $record->drawExclusions()->where('event_id', $eventId)->first();
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with('drawExclusions');
     }
 
     public static function getRelations(): array

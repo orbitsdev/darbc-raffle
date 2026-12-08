@@ -15,6 +15,11 @@ class Member extends Model
         return $this->hasMany(Winner::class);
     }
 
+    public function drawExclusions()
+    {
+        return $this->hasMany(DrawExclusion::class);
+    }
+
     public function getFullNameAttribute()
     {
         $lastName = $this->last_name ?? '';
