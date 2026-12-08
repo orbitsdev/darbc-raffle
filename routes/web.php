@@ -21,7 +21,8 @@ Route::get('/', function () {
 });
 
 
-Route::get('/raffles/{event_id}', RaffleDraw::class)->name('raffle.draw');
+// Only signed-in admins can open the draw screen.
+Route::get('/raffles/{event_id}', RaffleDraw::class)->middleware('auth')->name('raffle.draw');
 Route::middleware([
     'auth:sanctum',
     config('jetstream.auth_session'),

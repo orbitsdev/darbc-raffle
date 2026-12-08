@@ -5,10 +5,18 @@
     <!-- Main Content -->
     <div class="relative z-10 flex flex-col items-center h-full w-full">
         <!-- Winner Display Centered -->
-        <div class="absolute top-1/3 transform -translate-y-1/2 flex items-center justify-center text-center">
+        <div class="absolute top-1/3 transform -translate-y-1/2 flex flex-col items-center justify-center text-center gap-4">
             <div wire:stream="winner" class="rounded-lg h-32 flex items-center justify-center text-7xl font-extrabold text-white bg-black/50 shadow-xl px-8 ">
                 {{ $winner?->fullname ?? '🎉 Click the Raffle Button to Begin! 🎉' }}
             </div>
+            @if ($winner)
+                <div wire:loading.remove wire:target="raffle" class="rounded-lg bg-black/60 text-white px-6 py-3 shadow-xl">
+                    <div class="text-4xl font-bold">DARBC ID: {{ $winner->darbc_id }}</div>
+                    @if ($wonPrizeName)
+                        <div class="text-2xl mt-1 text-yellow-300 font-semibold">{{ $wonPrizeName }}</div>
+                    @endif
+                </div>
+            @endif
         </div>
 
         <!-- Prize Selection and Button Lowered -->
@@ -47,6 +55,8 @@
 
 
 
+
+            <div class="text-white/80 text-sm">{{ number_format($eligibleCount) }} members still in the draw (one prize per member)</div>
 
             <!-- Error Message -->
             @if (session('error'))
