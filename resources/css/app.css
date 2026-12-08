@@ -205,3 +205,7 @@
 .op-icon { opacity: 0.35; transition: opacity 0.2s; }
 .op-icon:hover { opacity: 1; }
 @keyframes drift { from { transform: translateX(0); } to { transform: translateX(-140vw); } }
+
+/* Latest winners panel can be hidden by the operator (class on <body>, outside Livewire) */
+.recent-winners { transition: opacity 0.3s ease, transform 0.3s ease; }
+body.hide-recent .recent-winners { opacity: 0 !important; transform: translateX(30px); pointer-events: none; }

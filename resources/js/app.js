@@ -111,15 +111,27 @@ function updateSoundLabel() {
     if (el) el.className = 'fa-solid ' + (soundOn ? 'fa-volume-high' : 'fa-volume-xmark');
 }
 
+/* ---------- Latest winners panel: show / hide ---------- */
+function applyRecent() {
+    const hidden = localStorage.getItem('raffleHideRecent') === '1';
+    document.body.classList.toggle('hide-recent', hidden);
+    const el = document.getElementById('recent-toggle');
+    if (el) el.className = 'fa-solid ' + (hidden ? 'fa-eye-slash' : 'fa-eye');
+}
+window.raffleToggleRecent = () => {
+    localStorage.setItem('raffleHideRecent', localStorage.getItem('raffleHideRecent') === '1' ? '0' : '1');
+    applyRecent();
+};
+
 /* ---------- Fullscreen ---------- */
 window.raffleFullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen?.();
 };
 document.addEventListener('keydown', (e) => {
-    if ((e.key === 'f' || e.key === 'F') && !['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) {
-        window.raffleFullscreen();
-    }
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+    if (e.key === 'f' || e.key === 'F') window.raffleFullscreen();
+    if (e.key === 'w' || e.key === 'W') window.raffleToggleRecent();
 });
 
 /* ---------- Spin / reveal ---------- */
@@ -199,7 +211,7 @@ function setupRaffleHooks() {
         if (!commit.calls?.some((c) => c.method === 'raffle')) return;
         ctx(); // unlock audio on the button click
         startSpin();
-        succeed(() => endSpin());
+        succeed(() => { endSpin(); requestAnimationFrame(() => { updateSoundLabel(); applyRecent(); }); });
         fail(() => endSpin());
     });
 
@@ -214,5 +226,5 @@ function setupRaffleHooks() {
 if (window.Livewire) setupRaffleHooks();
 else document.addEventListener('livewire:init', setupRaffleHooks);
 
-document.addEventListener('DOMContentLoaded', updateSoundLabel);
+document.addEventListener('DOMContentLoaded', () => { updateSoundLabel(); applyRecent(); });
 document.addEventListener('livewire:navigated', updateSoundLabel);

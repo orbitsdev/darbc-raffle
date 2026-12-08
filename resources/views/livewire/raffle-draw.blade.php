@@ -20,7 +20,11 @@
         <div class="gold-text text-3xl md:text-5xl font-black tracking-wide uppercase text-center px-6">{{ $eventName }}</div>
         <div class="text-white/85 text-sm md:text-lg font-semibold tracking-[0.5em] uppercase mt-1">✦ Grand Raffle Draw ✦</div>
     </header>
-    <div class="absolute top-4 right-4 z-30 flex gap-2">
+    <div class="absolute top-4 right-4 z-30 flex gap-2" wire:ignore>
+        <button type="button" onclick="window.raffleToggleRecent()" title="Show/hide latest winners (W)"
+                class="op-icon rounded-full bg-black/40 text-white w-10 h-10 flex items-center justify-center">
+            <i id="recent-toggle" class="fa-solid fa-eye"></i>
+        </button>
         <button type="button" onclick="window.raffleToggleSound()" title="Sound on/off"
                 class="op-icon rounded-full bg-black/40 text-white w-10 h-10 flex items-center justify-center">
             <i id="sound-toggle" class="fa-solid fa-volume-high"></i>
