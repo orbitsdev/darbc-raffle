@@ -53,6 +53,11 @@ class RaffleDraw extends Component
             'selectedPrize' => $selected,
             'selectedImage' => $selected?->getFirstMediaUrl('image') ?: null,
             'eligibleCount' => $this->eligibleMembers()->count(),
+            // Names drifting in the background (display only).
+            'floatingNames' => Member::where('status', true)->inRandomOrder()->limit(18)
+                ->get(['first_name', 'last_name'])->map(fn ($m) => trim($m->first_name . ' ' . $m->last_name)),
+            'recentWinners' => Winner::valid()->forEvent($this->eventId)->with('member', 'prize')
+                ->latest('id')->limit(6)->get(),
         ]);
     }
 
@@ -83,10 +88,11 @@ class RaffleDraw extends Component
             ->map(fn ($m) => trim($m->first_name . ' ' . $m->last_name))
             ->all();
 
-        $delayPerStream = 100000; // 0.1 s
-        for ($i = 0; $i < 30; $i++) {
+        // Suspense: fast at first, then slowing down for the last names (about 4.5 s).
+        $delays = array_merge(array_fill(0, 22, 80), [110, 140, 180, 230, 290, 360, 440, 540]);
+        foreach ($delays as $i => $ms) {
             $this->stream('winner', $spinNames[$i % count($spinNames)], true);
-            usleep($delayPerStream);
+            usleep($ms * 1000);
         }
 
         // The real pick: one transaction, prize row locked so two screens
@@ -126,7 +132,9 @@ class RaffleDraw extends Component
         if (Prize::whereKey($prize->id)->value('quantity') <= 0) {
             $this->prizeId = null;
         }
-        $this->dispatch('raffle-winner-drawn');
+        // Big prizes (only 1 or 2 in total) get a longer celebration.
+        $totalOfPrize = $prize->quantity + Winner::valid()->where('prize_id', $prize->id)->count();
+        $this->dispatch('raffle-winner-drawn', grand: $totalOfPrize <= 2);
         $this->buttonMessage = 'Draw Again!';
     }
 }

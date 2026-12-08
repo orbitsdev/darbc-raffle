@@ -1,78 +1,118 @@
-<div id="raffle-stage" class="raffle-stage flex flex-col items-center justify-center h-screen relative overflow-hidden"
+<div id="raffle-stage" class="raffle-stage h-screen w-full relative overflow-hidden select-none"
      style="background: url('{{ asset('images/bg.png') }}') center/cover no-repeat;">
-    <!-- Gradient Overlay -->
-    <div class="absolute inset-0 bg-gradient-to-b from-black/20 to-black/60 z-0"></div>
+    <!-- Layers: dark overlay, rotating light rays, floating sparkles, spotlight -->
+    <div class="absolute inset-0 bg-gradient-to-b from-black/30 via-black/10 to-black/70 z-0"></div>
+    <div class="raffle-rays absolute z-0 pointer-events-none"></div>
+    <div class="raffle-sparkles absolute inset-0 z-0 pointer-events-none">
+        @for ($i = 0; $i < 28; $i++)
+            <span style="left: {{ ($i * 37) % 100 }}%; animation-delay: -{{ ($i * 7) % 12 }}s; animation-duration: {{ 8 + ($i % 6) }}s; --s: {{ 0.5 + ($i % 4) * 0.35 }};"></span>
+        @endfor
+    </div>
+    <div class="floating-names absolute inset-0 z-0 pointer-events-none overflow-hidden" wire:ignore>
+        @foreach ($floatingNames as $i => $name)
+            <span style="top: {{ 8 + ($i * 53) % 84 }}%; font-size: {{ 0.9 + ($i % 3) * 0.3 }}rem; animation-duration: {{ 28 + ($i * 7) % 25 }}s; animation-delay: -{{ ($i * 11) % 40 }}s;">{{ $name }}</span>
+        @endforeach
+    </div>
     <div class="raffle-spotlight absolute inset-0 z-0 pointer-events-none"></div>
 
-    <!-- Top bar: event name + fullscreen -->
-    <div class="absolute top-0 inset-x-0 z-20 flex items-center justify-between px-8 py-5">
-        <div class="text-white/90 text-2xl md:text-3xl font-extrabold tracking-wide drop-shadow">{{ $eventName }}</div>
+    <!-- Header -->
+    <header class="absolute top-0 inset-x-0 z-20 flex flex-col items-center pt-5">
+        <div class="gold-text text-3xl md:text-5xl font-black tracking-wide uppercase text-center px-6">{{ $eventName }}</div>
+        <div class="text-white/85 text-sm md:text-lg font-semibold tracking-[0.5em] uppercase mt-1">✦ Grand Raffle Draw ✦</div>
+    </header>
+    <div class="absolute top-4 right-4 z-30 flex gap-2">
+        <button type="button" onclick="window.raffleToggleSound()" title="Sound on/off"
+                class="op-icon rounded-full bg-black/40 text-white w-10 h-10 flex items-center justify-center">
+            <i id="sound-toggle" class="fa-solid fa-volume-high"></i>
+        </button>
         <button type="button" onclick="window.raffleFullscreen()" title="Fullscreen (F)"
-                class="rounded-lg bg-black/40 hover:bg-black/60 text-white px-4 py-2 text-sm font-semibold">
-            <i class="fa-solid fa-expand mr-1"></i> Fullscreen
+                class="op-icon rounded-full bg-black/40 text-white w-10 h-10 flex items-center justify-center">
+            <i class="fa-solid fa-expand"></i>
         </button>
     </div>
 
-    <!-- Main Content -->
-    <div class="relative z-10 flex flex-col items-center h-full w-full">
+    <!-- Recent winners -->
+    @if ($recentWinners->isNotEmpty())
+        <aside class="recent-winners absolute right-4 top-28 z-20 w-72 hidden xl:block">
+            <div class="text-yellow-300 font-bold uppercase tracking-widest text-xs mb-2"><i class="fa-solid fa-trophy mr-1"></i> Latest winners</div>
+            <ul class="space-y-2">
+                @foreach ($recentWinners as $w)
+                    <li wire:key="rw-{{ $w->id }}" class="glass rounded-lg px-3 py-2 {{ $loop->first ? 'recent-new' : '' }}">
+                        <div class="text-white font-bold text-sm leading-tight truncate">{{ $w->member?->full_name }}</div>
+                        <div class="text-white/70 text-xs truncate">#{{ $w->member?->darbc_id }} · {{ $w->prize?->name }}</div>
+                    </li>
+                @endforeach
+            </ul>
+        </aside>
+    @endif
 
-        <!-- Prize being drawn -->
-        <div class="absolute top-20 md:top-24 flex flex-col items-center text-center px-6">
-            @if ($selectedPrize)
-                <div class="text-yellow-300 uppercase tracking-[0.3em] text-sm md:text-base font-bold">Now drawing</div>
-                <div class="text-white text-3xl md:text-5xl font-extrabold drop-shadow-lg mt-1">{{ $selectedPrize->name }}</div>
-                @if ($selectedImage)
-                    <img src="{{ $selectedImage }}" alt="" class="mt-3 h-28 md:h-36 object-contain rounded-xl bg-white/10 p-2 shadow-2xl">
-                @endif
+    <!-- Center column -->
+    <main class="relative z-10 h-full w-full flex flex-col items-center justify-center gap-6 px-6 pt-24 pb-44">
+
+        <!-- Prize card -->
+        <div class="prize-card glass rounded-2xl px-8 py-4 flex items-center gap-5 min-h-[5.5rem] {{ $selectedPrize ? '' : 'opacity-0' }}">
+            @if ($selectedImage)
+                <img src="{{ $selectedImage }}" alt="" class="h-20 w-20 object-contain rounded-xl bg-white/90 p-1">
+            @else
+                <div class="gift-icon h-16 w-16 rounded-xl flex items-center justify-center text-3xl"><i class="fa-solid fa-gift"></i></div>
             @endif
+            <div class="text-left">
+                <div class="text-yellow-300 uppercase tracking-[0.3em] text-xs md:text-sm font-bold">Now drawing</div>
+                <div class="text-white text-2xl md:text-4xl font-extrabold leading-tight">{{ $selectedPrize?->name ?? '-' }}</div>
+                @if ($selectedPrize)
+                    <div class="prize-left mt-1 inline-block rounded-full bg-yellow-400 text-black text-xs md:text-sm font-bold px-3 py-0.5">{{ $selectedPrize->quantity }} left</div>
+                @endif
+            </div>
         </div>
 
-        <!-- Winner Display Centered -->
-        <div class="absolute top-1/2 transform -translate-y-1/3 flex flex-col items-center justify-center text-center gap-4 w-full px-6">
-            <div id="winner-box" wire:stream="winner"
-                 class="winner-box rounded-2xl min-h-32 flex items-center justify-center text-5xl md:text-7xl font-extrabold text-white bg-black/55 shadow-2xl px-10 py-6 max-w-[95vw]">
-                {{ $winner?->fullname ?? '🎉 Click the Raffle Button to Begin! 🎉' }}
-            </div>
-            @if ($winner)
-                <div wire:loading.remove wire:target="raffle" class="winner-details rounded-xl bg-black/65 text-white px-8 py-4 shadow-2xl">
-                    <div class="text-3xl md:text-4xl font-bold">DARBC ID: {{ $winner->darbc_id }}</div>
-                    @if ($wonPrizeName)
-                        <div class="text-xl md:text-2xl mt-1 text-yellow-300 font-semibold">
-                            <i class="fa-solid fa-gift mr-1"></i> {{ $wonPrizeName }}
-                        </div>
+        <!-- Winner marquee -->
+        <div class="marquee-frame rounded-3xl p-[5px] max-w-[95vw]">
+            <div class="marquee-bulbs rounded-3xl">
+                <div id="winner-box" wire:stream="winner"
+                     class="winner-box rounded-[1.3rem] min-h-36 flex items-center justify-center text-center text-5xl md:text-7xl font-black text-white px-12 py-8">
+                    @if ($winner)
+                        {{ $winner->fullname }}
+                    @else
+                        <span class="idle-text">Who's the lucky winner?</span>
                     @endif
                 </div>
-            @endif
+            </div>
         </div>
 
-        <!-- Prize Selection and Button -->
-        <div class="absolute bottom-10 flex flex-col items-center space-y-3">
-            <label for="prize" class="text-white text-lg font-semibold">Select a Prize:</label>
+        @if ($winner)
+            <div wire:loading.remove wire:target="raffle" class="winner-details glass rounded-2xl text-white px-10 py-4 text-center">
+                <div class="text-3xl md:text-4xl font-black">DARBC ID: <span class="text-yellow-300">{{ $winner->darbc_id }}</span></div>
+                @if ($wonPrizeName)
+                    <div class="text-xl md:text-2xl mt-1 font-semibold"><i class="fa-solid fa-gift text-yellow-300 mr-1"></i> Wins {{ $wonPrizeName }}!</div>
+                @endif
+            </div>
+        @endif
+    </main>
+
+    <!-- Controls -->
+    <footer class="raffle-controls absolute bottom-0 inset-x-0 z-20 flex flex-col items-center gap-3 pb-6">
+        <div class="flex items-center gap-3">
             <select id="prize" wire:model.live="prizeId" wire:loading.attr="disabled"
-                    class="w-80 p-3 bg-gray-800 text-white border-2 border-blue-500 rounded-lg focus:outline-none focus:ring focus:ring-blue-400 text-center">
-                <option value="">Select a Prize</option>
+                    class="prize-select w-80 md:w-96 py-3 px-4 rounded-full text-center font-semibold">
+                <option value="">Select a prize to draw…</option>
                 @foreach ($prizes as $prize)
                     <option value="{{ $prize->id }}">{{ $prize->name }} ({{ $prize->quantity }} left)</option>
                 @endforeach
             </select>
 
             <button id="raffle-button" wire:click="raffle" wire:loading.attr="disabled"
-                    class="raffle-button rounded-xl bg-blue-500 text-white text-2xl font-bold px-12 py-4 hover:bg-blue-600 disabled:opacity-60 disabled:cursor-not-allowed shadow-xl transition-all flex items-center justify-center space-x-2">
-                <span wire:loading wire:target="raffle">
-                    <span class="animate-spin border-4 border-white border-t-transparent rounded-full w-6 h-6 inline-block align-middle"></span>
-                    <span class="align-middle">Drawing...</span>
-                </span>
-                <span wire:loading.remove wire:target="raffle">{{ $buttonMessage }}</span>
+                    class="raffle-button rounded-full text-2xl md:text-3xl font-black uppercase tracking-wider px-12 py-3 disabled:cursor-not-allowed">
+                <span wire:loading wire:target="raffle"><i class="fa-solid fa-dice fa-spin mr-2"></i>Drawing…</span>
+                <span wire:loading.remove wire:target="raffle"><i class="fa-solid fa-star mr-2"></i>{{ $buttonMessage }}</span>
             </button>
-
-            <div class="text-white/80 text-sm">
-                {{ number_format($eligibleCount) }} members still in the draw (one prize per member)
-                · <button type="button" onclick="window.raffleToggleSound()" class="underline" id="sound-toggle">Sound: on</button>
-            </div>
-
-            @if (session('error'))
-                <div class="bg-red-500 text-white px-3 py-1 rounded text-center">{{ session('error') }}</div>
-            @endif
         </div>
-    </div>
+
+        <div class="text-white/85 text-base font-semibold">
+            <i class="fa-solid fa-users mr-1 text-yellow-300"></i>{{ number_format($eligibleCount) }} members still in the draw · one prize per member
+        </div>
+
+        @if (session('error'))
+            <div class="bg-red-600 text-white font-semibold px-4 py-2 rounded-full text-center shadow-lg">{{ session('error') }}</div>
+        @endif
+    </footer>
 </div>
