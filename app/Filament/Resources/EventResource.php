@@ -73,6 +73,12 @@ class EventResource extends Resource
                         // return $record->totalBatches() <= 0;
                     }),
 
+                    Action::make('printReport')
+                        ->label('Print Report')
+                        ->icon('heroicon-o-printer')
+                        ->url(fn (Model $record) => route('reports.winners', ['event' => $record->id]))
+                        ->openUrlInNewTab(),
+
                     Action::make('Winners')
   
     ->action(function (Model $record) {

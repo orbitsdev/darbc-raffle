@@ -42,6 +42,14 @@ class Dashboard extends BaseDashboard
                 ->visible((bool) $event)
                 ->url($event ? route('raffle.draw', ['event_id' => $event->id]) : null)
                 ->openUrlInNewTab(),
+            Action::make('report')
+                ->label('Winners Report')
+                ->icon('heroicon-o-printer')
+                ->color('gray')
+                ->size('lg')
+                ->visible((bool) $event)
+                ->url($event ? route('reports.winners', ['event' => $event->id]) : null)
+                ->openUrlInNewTab(),
         ];
     }
 }
